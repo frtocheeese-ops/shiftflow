@@ -7,12 +7,13 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "node --test src/schedule.test.mjs src/views.test.mjs src/app-structure.test.mjs gas/gas.test.mjs scripts/nahled-okno.test.mjs",
+    "test": "node --test src/schedule.test.mjs src/views.test.mjs src/app-structure.test.mjs gas/gas.test.mjs scripts/nahled-okno.test.mjs src/standby.test.mjs",
     "init": "node scripts/init-firestore.mjs",
     "lint": "eslint --ext .js,.jsx src/",
     "check": "npm test && npm run lint"
   },
   "dependencies": {
+    "exceljs": "^4.4.0",
     "firebase": "^11.0.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1"

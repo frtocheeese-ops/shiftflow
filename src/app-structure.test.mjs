@@ -175,3 +175,14 @@ test("Lékař: okno celý den / část dne; Dovolená ukazuje všechny nepříto
   assert.match(src, /\["vacation", "half_vacation"\]\.includes\(vacMap\[e\.id\]/);
   assert.doesNotMatch(src, /options=\{ABS\.map\(/);                               // skryté typy v nabídkách nejsou
 });
+
+test("Pohotovost a L2: v menu jen když není skrytá, data standby/{měsíc} s merge, export načítá exceljs až při kliknutí", () => {
+  assert.match(src, /\.\.\.\(rules\.standbyHidden \? \[\] : \[\{ id: "standby"/);
+  assert.match(src, /onSnapshot\(doc\(db, "standby", sbMonth\)/);
+  assert.match(src, /setDoc\(doc\(db, "standby", iso\.slice\(0, 7\)\), \{ days: \{ \[iso\]: \{ \[slot\]: uid \|\| null \} \}.*?\{ merge: true \}\)/);
+  assert.match(src, /await import\("\.\/standby-export\.js"\)/);
+  assert.doesNotMatch(src, /^import[^\n]*exceljs/m);                             // exceljs nesmí být v hlavním balíku
+  assert.match(readFileSync(new URL("./views/SettingsView.jsx", import.meta.url), "utf8"), /standbyHidden: !v/);
+  const rules = readFileSync(new URL("../firestore.rules", import.meta.url), "utf8");
+  assert.match(rules, /match \/standby\/\{monthId\} \{\s*allow read, create, update: if isMember\(\);\s*allow delete: if isAdmin\(\);/);
+});

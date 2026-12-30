@@ -20,6 +20,8 @@ import PeopleView from "./views/PeopleView";
 import SettingsView from "./views/SettingsView";
 import PendingView from "./views/PendingView";
 import ProposalsView from "./views/ProposalsView";
+import StandbyView from "./views/StandbyView";
+import { monthKey as sbMonthKey, shiftMonth } from "./standby";
 import { SKINS, skinOf } from "./skins";
 import ScheduleView from "./views/ScheduleView";
 import { Badge, Btn, Input, Sel, Toggle, Modal, Card, RANK_TIERS, rankOf, HALF_LBL, HalfTag, RankBadge, SkinList } from "./ui";
@@ -1436,6 +1438,41 @@ export default function App() {
   };
   const exportCSV = () => { let csv = "\ufeffDen,Směna,Jméno,HO\n"; DAYS.forEach(d => SHIFTS.forEach(sh => (cs[d]?.[sh] || []).forEach(en => { const e = ge(en.empId); if (e) csv += `${d},${sh},${e.name},${en.ho ? "Ano" : "Ne"}\n`; }))); const b = new Blob([csv], { type: "text/csv;charset=utf-8;" }); const u = URL.createObjectURL(b); Object.assign(document.createElement("a"), { href: u, download: `rozvrh_${wk}.csv` }).click(); };
 
+  // ── Pohotovost a výpomoc L2 (dočasná sekce): standby/{YYYY-MM}, zapisovat smí každý člen, admin sekci skryje v Nastavení ──
+  const [sbMonth, setSbMonth] = useState(() => sbMonthKey());
+  const [sbDays, setSbDays] = useState({});
+  const [sbBusy, setSbBusy] = useState(false);
+  useEffect(() => {
+    if (!authUser || !isMember || view !== "standby") return;
+    const u = onSnapshot(doc(db, "standby", sbMonth), s => setSbDays(s.exists() ? (s.data().days || {}) : {}), err => notify("Pohotovost: " + err.message));
+    return () => { u(); setSbDays({}); };
+  }, [authUser, isMember, view, sbMonth]);
+  useEffect(() => { if (rules.standbyHidden && view === "standby") setView("schedule"); }, [rules.standbyHidden, view]);
+  const sbTeam = useMemo(() => employees.filter(e => e.setupDone && !e.bot && e.role !== "admin").map(e => ({ id: e.id, name: e.name })).sort((a, b) => a.name.localeCompare(b.name, "cs")), [employees]);
+  const sbAssign = async (iso, slot, uid) => {
+    try {
+      // merge vnořené mapy: souběžné úpravy různých políček se nepřepíšou; prázdné políčko = null
+      await setDoc(doc(db, "standby", iso.slice(0, 7)), { days: { [iso]: { [slot]: uid || null } }, modifiedAt: new Date().toISOString(), modifiedBy: profile?.id || null }, { merge: true });
+      const who = uid ? (ge(uid)?.name || "?") : "—"; const [, m, d] = iso.split("-").map(Number);
+      log(`Pohotovost/L2 ${d}.${m}.: ${{ l2Day: "L2 den", l2Night: "L2 noc", oncall: "Pohotovost" }[slot]} → ${who}`);
+    } catch (err) { notify("Chyba: " + err.message); }
+  };
+  const sbExport = async scope => {
+    setSbBusy(true);
+    try {
+      const keys = scope === "year" ? Array.from({ length: 12 }, (_, i) => `${sbMonth.slice(0, 4)}-${String(i + 1).padStart(2, "0")}`) : [sbMonth];
+      const months = [];
+      for (const key of keys) {
+        if (key === sbMonth) { months.push({ key, days: sbDays }); continue; }
+        const snap = await getDoc(doc(db, "standby", key)); months.push({ key, days: snap.exists() ? (snap.data().days || {}) : {} });
+      }
+      const { downloadStandby } = await import("./standby-export.js");    // exceljs se načte až teď
+      await downloadStandby(months, id => ge(id)?.name || "?", `pohotovost-L2-${scope === "year" ? sbMonth.slice(0, 4) : sbMonth}.xlsx`);
+      notify("Export do Excelu hotový ✓");
+    } catch (err) { notify("Export selhal: " + err.message); } finally { setSbBusy(false); }
+  };
+  const sbHide = async () => { if (!confirm("Skrýt sekci Pohotovost a L2 pro všechny?\n\nData zůstanou uložená, znovu ji zapneš v Nastavení → Pravidla směn.")) return; await saveRules({ ...rules, standbyHidden: true }); };
+
   // ── Přehled dovolených: mapa empId → { "YYYY-MM-DD": typ } pro zvolený rok ──
   const [vacYear, setVacYear] = useState(new Date().getFullYear());
   const [vacSel, setVacSel] = useState(null); // klik na buňku v přehledu dovolených
@@ -1490,7 +1527,7 @@ export default function App() {
   const visibleProps = openProps.filter(p => isA || p.affected?.includes(profile.id));
   const myPendingProps = openProps.filter(p => isA ? !p.consents?.admin : (p.affected?.includes(profile.id) && !p.consents?.[profile.id]));
   const probBadge = isA ? yearProblems.length : yearProblems.filter(pr => pr.alts.some(a => a.empId === profile.id)).length;
-  const NAV = [{ id: "schedule", l: "Rozvrh", ic: "▦", b: 0 }, { id: "proposals", l: "Návrhy", ic: "⚑", b: myPendingProps.length + probBadge }, { id: "swaps", l: "Výměny", ic: "⇄", b: openSw.length }, ...(isA ? [{ id: "people", l: "Tým", ic: "◉", b: pendingUsers.length }] : []), { id: "stats", l: "Stats", ic: "◫", b: 0 }, { id: "vacation", l: "Dovolená", ic: "🏖", b: 0 }, { id: "log", l: "Log", ic: "≡", b: 0 }, ...(isA ? [{ id: "defaults", l: "Stálý rozvrh", ic: "✎", b: 0 }] : []), { id: "settings", l: "Nastavení", ic: "⚙", b: 0 }];
+  const NAV = [{ id: "schedule", l: "Rozvrh", ic: "▦", b: 0 }, { id: "proposals", l: "Návrhy", ic: "⚑", b: myPendingProps.length + probBadge }, { id: "swaps", l: "Výměny", ic: "⇄", b: openSw.length }, ...(isA ? [{ id: "people", l: "Tým", ic: "◉", b: pendingUsers.length }] : []), { id: "stats", l: "Stats", ic: "◫", b: 0 }, { id: "vacation", l: "Dovolená", ic: "🏖", b: 0 }, ...(rules.standbyHidden ? [] : [{ id: "standby", l: "Pohotovost", ic: "☎", b: 0 }]), { id: "log", l: "Log", ic: "≡", b: 0 }, ...(isA ? [{ id: "defaults", l: "Stálý rozvrh", ic: "✎", b: 0 }] : []), { id: "settings", l: "Nastavení", ic: "⚙", b: 0 }];
   const dayHol = wh[selDay];
   const getEntries = (day, shift) => (cs[day]?.[shift] || []).filter(e => ge(e.empId));
   const getDayAbs = day => Object.entries(absences).filter(([k]) => k.endsWith(`__${day}`)).map(([k, t]) => ({ empId: k.split("__")[0], type: t })).filter(a => ge(a.empId));
@@ -1598,6 +1635,9 @@ export default function App() {
           {view === "stats" && <StatsView isA={isA} profile={profile} employees={employees} openSwapsCount={openSw.length} fairness={fairness}
             onEditDays={() => setModal({ type: "editDays", emp: profile })} />}
 
+          {view === "standby" && !rules.standbyHidden && <StandbyView monthKey={sbMonth} days={sbDays} team={sbTeam} isA={isA} busy={sbBusy}
+            onPrev={() => setSbMonth(m => shiftMonth(m, -1))} onNext={() => setSbMonth(m => shiftMonth(m, 1))} onToday={() => setSbMonth(sbMonthKey())}
+            onAssign={sbAssign} onExport={sbExport} onHide={sbHide} />}
           {view === "log" && <LogView logs={logs} />}
           {view === "defaults" && isA && <DefaultsView employees={employees} onSaveDefault={saveDefaultSchedule} />}
           {view === "settings" && <SettingsView theme={theme} onThemeChange={setTheme} isA={isA} profile={profile} employees={employees} wk={wk} rules={rules} nahledInfo={nahledInfo}
