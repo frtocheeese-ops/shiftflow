@@ -55,6 +55,12 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
+    // Pohotovost a výpomoc L2 (dočasná sekce): zapisovat smí každý člen, mazat celý měsíc jen admin
+    match /standby/{monthId} {
+      allow read, create, update: if isMember();
+      allow delete: if isAdmin();
+    }
+
     match /rules/{ruleId} {
       allow read:  if isMember();
       allow write: if isAdmin();

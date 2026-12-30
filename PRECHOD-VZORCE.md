@@ -1281,3 +1281,29 @@ ruční úprava) — opraví i již uložená zdvojená data bez ručního zása
 
 Testy: rotace (sabotáží ověřeno, že staré chování test odhalí), deduplikace, dvojí
 provedení návrhu. 101 testů.
+
+---
+
+## Aktualizace v58 — dočasná sekce Pohotovost a výpomoc L2 + export do Excelu
+
+- **Menu „☎ Pohotovost"** (vedle Dovolené). Každý den měsíce (i víkendy a svátky) tři
+  místa: Výpomoc L2 den 8:00–18:00, Výpomoc L2 noc 18:00–8:00, Pohotovost 18:00–8:00.
+  Noc se vede pod dnem, kdy začíná. Výběr člena v rozbalovacím seznamu (příjmení),
+  prázdná místa červeně čárkovaně, dnešek zvýrazněný, minulé dny ztlumené.
+- Nahoře: „Nepokryto X z Y" (v aktuálním měsíci od dneška), upozornění „služby bez
+  odpočinku" (L2 den + L2 noc téhož dne, L2 noc → L2 den dalšího dne; pohotovost se
+  nepočítá), dole souhrn „Kolik služeb má kdo".
+- **Data:** `standby/{YYYY-MM}` → `days.{YYYY-MM-DD}.{l2Day|l2Night|oncall}` = id člena
+  nebo null. Zápis `setDoc(..., { merge: true })` s vnořenou mapou → souběžné úpravy
+  různých políček se nepřepíšou. Listener jen při otevřené sekci. Každá změna do logu.
+- **Práva (firestore.rules):** číst a zapisovat smí každý člen, smazat celý měsíc jen
+  admin, čekající nic. **Nutno nasadit pravidla v konzoli Firebase.**
+- **Skrytí:** `rules.standbyHidden` — admin tlačítkem „Skrýt sekci" nebo v Nastavení →
+  Pravidla směn („Zobrazit sekci Pohotovost a L2"). Data zůstávají.
+- **Export do Excelu (.xlsx):** měsíc, nebo celý rok (list na měsíc). Hlavička zamrzlá,
+  víkendy/svátky šedě, nepokrytá místa červeně, souhrn služeb na člověka. Knihovna
+  `exceljs` se načítá dynamicky až při exportu (samostatný soubor ~270 kB gzip,
+  hlavní balík beze změny).
+- Logika `src/standby.js`, export `src/standby-export.js`, pohled `views/StandbyView.jsx`.
+  Testy `src/standby.test.mjs` (dny, pokrytí, návaznost, počty, export čtený zpět),
+  pohled, struktura, pravidla na emulátoru. 108 testů.

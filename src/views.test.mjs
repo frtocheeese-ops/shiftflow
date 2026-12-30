@@ -351,4 +351,18 @@ test("ShiftCard: lékař jen část dne ukáže čas návštěvy", async () => {
   assert.match(html, /Andy/); assert.match(html, /🏥 (<!-- -->)?09:00–11:00/);
 });
 
+test("StandbyView: dny měsíce se 3 místy, prázdná zvýrazněná, export, skrytí jen pro admina", async () => {
+  const V = await loadView("StandbyView");
+  const team = [{ id: "a", name: "Patrik Frťala" }, { id: "b", name: "Andy" }];
+  const p = { monthKey: "2027-02", days: { "2027-02-01": { l2Day: "a", oncall: "b" } }, team, onPrev() {}, onNext() {}, onToday() {}, onAssign() {}, onExport() {}, onHide() {} };
+  const html = await render(V, p);
+  assert.equal((html.match(/<tr data-iso=/g) || []).length, 28);
+  assert.equal((html.match(/<select/g) || []).length, 28 * 3);
+  assert.match(html, /Únor 2027/); assert.match(html, /Excel — měsíc/); assert.match(html, /Excel — celý rok/);
+  assert.match(html, />Frťala</);                                               // v nabídce příjmení
+  assert.match(html, /Nepokryto 82 z 84/);
+  assert.doesNotMatch(html, /Skrýt sekci/);
+  assert.match(await render(V, { ...p, isA: true }), /Skrýt sekci/);
+});
+
 test.after(() => rmSync(OUT, { recursive: true, force: true }));

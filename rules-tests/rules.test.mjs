@@ -38,6 +38,13 @@ const as = uid => uid === "anonym" ? env.unauthenticatedContext().firestore() : 
 test("člen si NEMŮŽE sám nastavit roli admin", async () => {
   await assertFails(updateDoc(doc(as("clen"), "users/clen"), { role: "admin" }));
 });
+test("pohotovost a L2: člen smí číst i zapisovat, mazat měsíc smí jen admin, čekající nic", async () => {
+  await assertSucceeds(setDoc(doc(as("clen"), "standby/2027-01"), { days: { "2027-01-04": { oncall: "clen" } } }));
+  await assertSucceeds(getDoc(doc(as("clen"), "standby/2027-01")));
+  await assertFails(deleteDoc(doc(as("clen"), "standby/2027-01")));
+  await assertSucceeds(deleteDoc(doc(as("admin"), "standby/2027-01")));
+  await assertFails(setDoc(doc(as("pending"), "standby/2027-02"), { days: {} }));
+});
 test("člen si NEMŮŽE sám zapnout ani vypnout režim jen náhled (vyřazení ze směn)", async () => {
   await assertFails(updateDoc(doc(as("clen"), "users/clen"), { observer: true }));
 });
