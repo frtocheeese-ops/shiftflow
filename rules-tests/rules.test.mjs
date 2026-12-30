@@ -41,6 +41,10 @@ test("člen si NEMŮŽE sám nastavit roli admin", async () => {
 test("pohotovost a L2: člen smí číst i zapisovat, mazat měsíc smí jen admin, čekající nic", async () => {
   await assertSucceeds(setDoc(doc(as("clen"), "standby/2027-01"), { days: { "2027-01-04": { oncall: "clen" } } }));
   await assertSucceeds(getDoc(doc(as("clen"), "standby/2027-01")));
+  // admin vybírá lidi stejně jako ostatní: úprava existujícího i založení nového měsíce (stejný zápis jako appka)
+  await assertSucceeds(getDoc(doc(as("admin"), "standby/2027-01")));
+  await assertSucceeds(setDoc(doc(as("admin"), "standby/2027-01"), { days: { "2027-01-05": { l2Day: "clen2" } }, modifiedBy: "admin" }, { merge: true }));
+  await assertSucceeds(setDoc(doc(as("admin"), "standby/2027-03"), { days: { "2027-03-01": { oncall: "clen" } }, modifiedBy: "admin" }, { merge: true }));
   await assertFails(deleteDoc(doc(as("clen"), "standby/2027-01")));
   await assertSucceeds(deleteDoc(doc(as("admin"), "standby/2027-01")));
   await assertFails(setDoc(doc(as("pending"), "standby/2027-02"), { days: {} }));

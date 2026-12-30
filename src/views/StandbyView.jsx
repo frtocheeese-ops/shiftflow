@@ -5,7 +5,7 @@ import { SLOTS, monthDays, monthLabel, coverage, conflicts, countsByPerson } fro
 
 const short = n => { const p = String(n || "").trim().split(/\s+/); return p.length > 1 ? p[p.length - 1] : p[0]; };
 
-export default function StandbyView({ monthKey, days = {}, team = [], isA = false, busy = false, onPrev, onNext, onToday, onAssign, onExport, onHide }) {
+export default function StandbyView({ monthKey, days = {}, team = [], isA = false, busy = false, denied = false, onPrev, onNext, onToday, onAssign, onExport, onHide }) {
   const list = monthDays(monthKey);
   const today = localISO(new Date());
   const cov = coverage(days, monthKey, today.slice(0, 7) === monthKey ? today : null);
@@ -25,6 +25,11 @@ export default function StandbyView({ monthKey, days = {}, team = [], isA = fals
         <button aria-label="Další měsíc" onClick={onNext} style={{ background: "none", border: "1px solid var(--brd2)", color: "var(--tx2)", width: 36, height: 36, cursor: "pointer" }}>›</button>
       </div>
     </div>
+
+    {denied && <div role="alert" style={{ padding: "12px 14px", marginBottom: 14, border: "1px solid var(--red)", color: "var(--tx)", fontSize: 14, lineHeight: 1.5 }}>
+      <strong style={{ color: "var(--red)" }}>Databáze tuto sekci zatím nepovoluje, výběr by se neuložil.</strong>{" "}
+      {isA ? "Ve Firebase konzoli (Firestore → Pravidla) je potřeba publikovat aktuální obsah souboru firestore.rules. Potom stránku obnov." : "Dej prosím vědět adminovi."}
+    </div>}
 
     <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center", marginBottom: 14 }}>
       <span style={{ padding: "6px 10px", fontSize: 13, border: `1px solid ${cov.missing ? "var(--red)" : "var(--grn)"}`, color: cov.missing ? "var(--red)" : "var(--grn)" }}>
@@ -47,7 +52,7 @@ export default function StandbyView({ monthKey, days = {}, team = [], isA = fals
             {SLOTS.map(s => {
               const v = days?.[d.iso]?.[s.id] || ""; const bad = conf.has(`${d.iso}|${s.id}`);
               return <td key={s.id} style={{ padding: "3px 4px", borderBottom: "1px solid var(--brd)" }}>
-                <select aria-label={`${s.label} ${d.day}. ${monthLabel(monthKey)}`} value={v} onChange={e => onAssign(d.iso, s.id, e.target.value || null)}
+                <select aria-label={`${s.label} ${d.day}. ${monthLabel(monthKey)}`} value={v} disabled={denied} onChange={e => onAssign(d.iso, s.id, e.target.value || null)}
                   title={bad ? "Stejný člověk bez odpočinku (navazující služba)" : undefined}
                   style={{ width: "100%", minHeight: 36, padding: "4px 6px", fontSize: 14, background: "var(--bg)", color: v ? "var(--tx)" : "var(--tx3)", fontFamily: "var(--font-body)",
                     border: `1px ${v ? "solid" : "dashed"} ${bad ? "var(--amb)" : v ? "var(--brd2)" : "var(--red)"}` }}>

@@ -363,6 +363,12 @@ test("StandbyView: dny měsíce se 3 místy, prázdná zvýrazněná, export, sk
   assert.match(html, /Nepokryto 82 z 84/);
   assert.doesNotMatch(html, /Skrýt sekci/);
   assert.match(await render(V, { ...p, isA: true }), /Skrýt sekci/);
+  // databáze odmítá: vysvětlení a zamčené výběry (jinak by to vypadalo, že se ukládá)
+  assert.doesNotMatch(html, /role="alert"/); assert.doesNotMatch(html, /<select[^>]*disabled/);
+  const den = await render(V, { ...p, isA: true, denied: true });
+  assert.match(den, /role="alert"[\s\S]*firestore\.rules/);
+  assert.equal((den.match(/<select[^>]*disabled/g) || []).length, 28 * 3);
+  assert.match(await render(V, { ...p, denied: true }), /Dej prosím vědět adminovi/);
 });
 
 test.after(() => rmSync(OUT, { recursive: true, force: true }));

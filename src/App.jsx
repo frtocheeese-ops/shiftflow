@@ -1442,9 +1442,10 @@ export default function App() {
   const [sbMonth, setSbMonth] = useState(() => sbMonthKey());
   const [sbDays, setSbDays] = useState({});
   const [sbBusy, setSbBusy] = useState(false);
+  const [sbDenied, setSbDenied] = useState(false); // databáze sekci odmítá (v konzoli Firebase nejsou publikovaná aktuální pravidla)
   useEffect(() => {
     if (!authUser || !isMember || view !== "standby") return;
-    const u = onSnapshot(doc(db, "standby", sbMonth), s => setSbDays(s.exists() ? (s.data().days || {}) : {}), err => notify("Pohotovost: " + err.message));
+    const u = onSnapshot(doc(db, "standby", sbMonth), s => { setSbDenied(false); setSbDays(s.exists() ? (s.data().days || {}) : {}); }, err => err.code === "permission-denied" ? setSbDenied(true) : notify("Pohotovost: " + err.message));
     return () => { u(); setSbDays({}); };
   }, [authUser, isMember, view, sbMonth]);
   useEffect(() => { if (rules.standbyHidden && view === "standby") setView("schedule"); }, [rules.standbyHidden, view]);
@@ -1635,7 +1636,7 @@ export default function App() {
           {view === "stats" && <StatsView isA={isA} profile={profile} employees={employees} openSwapsCount={openSw.length} fairness={fairness}
             onEditDays={() => setModal({ type: "editDays", emp: profile })} />}
 
-          {view === "standby" && !rules.standbyHidden && <StandbyView monthKey={sbMonth} days={sbDays} team={sbTeam} isA={isA} busy={sbBusy}
+          {view === "standby" && !rules.standbyHidden && <StandbyView monthKey={sbMonth} days={sbDays} team={sbTeam} isA={isA} busy={sbBusy} denied={sbDenied}
             onPrev={() => setSbMonth(m => shiftMonth(m, -1))} onNext={() => setSbMonth(m => shiftMonth(m, 1))} onToday={() => setSbMonth(sbMonthKey())}
             onAssign={sbAssign} onExport={sbExport} onHide={sbHide} />}
           {view === "log" && <LogView logs={logs} />}

@@ -1307,3 +1307,8 @@ provedení návrhu. 101 testů.
 - Logika `src/standby.js`, export `src/standby-export.js`, pohled `views/StandbyView.jsx`.
   Testy `src/standby.test.mjs` (dny, pokrytí, návaznost, počty, export čtený zpět),
   pohled, struktura, pravidla na emulátoru. 108 testů.
+
+**Doplnění v58 — pohotovost bez publikovaných pravidel.** Když databáze sekci odmítne
+(`permission-denied`, v konzoli Firebase jsou stará pravidla bez `standby`), sekce ukáže
+vysvětlení a výběry zamkne; dřív vypadaly funkčně a zápis selhal s anglickou hláškou.
+Test pravidel nově ověřuje i zápis pod adminem (úprava měsíce i založení nového).
